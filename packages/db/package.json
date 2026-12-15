@@ -18,13 +18,17 @@
     "test": "vitest run --passWithNoTests",
     "validate": "prisma validate --schema=prisma/schema.prisma",
     "generate": "prisma generate --schema=prisma/schema.prisma",
-    "migrate": "prisma migrate dev --schema=prisma/schema.prisma"
+    "migrate": "prisma migrate dev --schema=prisma/schema.prisma",
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@ipl/shared": "workspace:*",
     "@prisma/client": "^6.4.1"
   },
   "devDependencies": {
+    "dotenv": "^16.4.7",
     "prisma": "^6.4.1",
+    "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
   }
