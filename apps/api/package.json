@@ -16,6 +16,7 @@
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^10.0.2",
     "@fastify/rate-limit": "^10.2.2",
+    "@ipl/agents": "workspace:*",
     "@ipl/db": "workspace:*",
     "@ipl/engine": "workspace:*",
     "@ipl/shared": "workspace:*",

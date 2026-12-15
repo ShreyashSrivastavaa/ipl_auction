@@ -9,6 +9,7 @@ import { csrfOriginCheck, resolveAuthUser } from './auth.js';
 import { publicRoutes } from './routes/public.js';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin.js';
+import { simRoutes } from './routes/sim.js';
 import { realtimeHub } from './realtime.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -54,6 +55,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(publicRoutes);
   await app.register(authRoutes);
   await app.register(adminRoutes);
+  await app.register(simRoutes);
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodError) {
