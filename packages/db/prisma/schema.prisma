@@ -1,0 +1,330 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BATTER
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum PlayerStatus {
+  AVAILABLE
+  SOLD
+  UNSOLD
+  WITHDRAWN
+}
+
+enum AuctionMode {
+  LIVE
+  SIMULATION
+  MULTIPLAYER
+}
+
+enum AuctionStatus {
+  SETUP
+  READY
+  RUNNING
+  PAUSED
+  COMPLETE
+}
+
+enum LotStatus {
+  PENDING
+  OPEN
+  SOLD
+  UNSOLD
+}
+
+enum EventSource {
+  VERIFIED
+  MANUAL
+  SIMULATED
+}
+
+enum UserRole {
+  GUEST
+  USER
+  MODERATOR
+  ADMIN
+  SUPERADMIN
+}
+
+model Season {
+  id               Int               @id @default(autoincrement())
+  year             Int               @unique
+  name             String
+  rules            Json
+  rulesSourceUrl   String?
+  auctions         Auction[]
+  playerSeasons    PlayerSeason[]
+  franchiseSeasons FranchiseSeason[]
+  statLines        PlayerStatLine[]
+}
+
+model Franchise {
+  id               Int               @id @default(autoincrement())
+  code             String            @unique
+  name             String
+  primaryColor     String
+  secondaryColor   String
+  franchiseSeasons FranchiseSeason[]
+  agentProfiles    AgentProfile[]
+}
+
+model Player {
+  id            Int              @id @default(autoincrement())
+  name          String
+  dob           DateTime?
+  nationality   String
+  battingStyle  String?
+  bowlingStyle  String?
+  playerSeasons PlayerSeason[]
+  statLines     PlayerStatLine[]
+}
+
+model PlayerSeason {
+  id             Int          @id @default(autoincrement())
+  playerId       Int
+  seasonId       Int
+  role           Role
+  isOverseas     Boolean
+  capped         Boolean
+  basePriceLakhs Int
+  status         PlayerStatus @default(AVAILABLE)
+
+  player    Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  season    Season     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  retention Retention?
+  lots      Lot[]
+  sales     Sale[]
+
+  @@unique([playerId, seasonId])
+  @@index([status])
+}
+
+model FranchiseSeason {
+  id              Int @id @default(autoincrement())
+  franchiseId     Int
+  seasonId        Int
+  purseStartLakhs Int
+
+  franchise  Franchise   @relation(fields: [franchiseId], references: [id], onDelete: Cascade)
+  season     Season      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  retentions Retention[]
+  bidEvents  BidEvent[]
+  sales      Sale[]
+  roomSeats  RoomSeat[]
+
+  @@unique([franchiseId, seasonId])
+}
+
+model Retention {
+  id                Int @id @default(autoincrement())
+  franchiseSeasonId Int
+  playerSeasonId    Int @unique
+  priceLakhs        Int
+
+  franchiseSeason FranchiseSeason @relation(fields: [franchiseSeasonId], references: [id], onDelete: Cascade)
+  playerSeason    PlayerSeason    @relation(fields: [playerSeasonId], references: [id], onDelete: Cascade)
+}
+
+model Auction {
+  id           String        @id @default(cuid())
+  seasonId     Int
+  mode         AuctionMode
+  status       AuctionStatus @default(SETUP)
+  seed         Int?
+  currentLotId String?
+  seq          Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  season           Season            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  sets             AuctionSet[]
+  bidEvents        BidEvent[]
+  sales            Sale[]
+  events           AuctionEvent[]
+  rooms            Room[]
+  savedSimulations SavedSimulation[]
+}
+
+model AuctionSet {
+  id        String @id @default(cuid())
+  auctionId String
+  name      String
+  order     Int
+  round     Int
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  lots    Lot[]
+
+  @@index([auctionId, order])
+}
+
+model Lot {
+  id             String    @id @default(cuid())
+  setId          String
+  playerSeasonId Int
+  order          Int
+  status         LotStatus @default(PENDING)
+
+  set          AuctionSet   @relation(fields: [setId], references: [id], onDelete: Cascade)
+  playerSeason PlayerSeason @relation(fields: [playerSeasonId], references: [id], onDelete: Cascade)
+  bidEvents    BidEvent[]
+  sale         Sale?
+
+  @@index([setId, order])
+}
+
+model BidEvent {
+  id                String      @id @default(cuid())
+  auctionId         String
+  lotId             String
+  franchiseSeasonId Int
+  amountLakhs       Int
+  seq               Int
+  idempotencyKey    String
+  source            EventSource
+  createdAt         DateTime    @default(now())
+
+  auction         Auction         @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  lot             Lot             @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  franchiseSeason FranchiseSeason @relation(fields: [franchiseSeasonId], references: [id], onDelete: Cascade)
+
+  @@unique([auctionId, idempotencyKey])
+  @@unique([auctionId, seq])
+  @@index([auctionId, seq])
+}
+
+model Sale {
+  id                String   @id @default(cuid())
+  auctionId         String
+  lotId             String   @unique
+  playerSeasonId    Int
+  franchiseSeasonId Int
+  priceLakhs        Int
+  salaryLakhs       Int
+  createdAt         DateTime @default(now())
+
+  auction         Auction         @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  lot             Lot             @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  playerSeason    PlayerSeason    @relation(fields: [playerSeasonId], references: [id], onDelete: Cascade)
+  franchiseSeason FranchiseSeason @relation(fields: [franchiseSeasonId], references: [id], onDelete: Cascade)
+
+  @@unique([auctionId, playerSeasonId])
+  @@index([franchiseSeasonId])
+}
+
+model AuctionEvent {
+  id        String      @id @default(cuid())
+  auctionId String
+  seq       Int
+  type      String
+  payload   Json
+  source    EventSource @default(MANUAL)
+  actorId   String?
+  createdAt DateTime    @default(now())
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([auctionId, seq])
+  @@index([auctionId, seq])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  name         String
+  passwordHash String?
+  role         UserRole @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions         Session[]
+  hostedRooms      Room[]
+  roomSeats        RoomSeat[]
+  savedSimulations SavedSimulation[]
+  auctionEvents    AuctionEvent[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Room {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  hostId    String
+  auctionId String
+  createdAt DateTime @default(now())
+
+  host    User       @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  auction Auction    @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  seats   RoomSeat[]
+}
+
+model RoomSeat {
+  id                String  @id @default(cuid())
+  roomId            String
+  franchiseSeasonId Int
+  userId            String?
+
+  room            Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  franchiseSeason FranchiseSeason @relation(fields: [franchiseSeasonId], references: [id], onDelete: Cascade)
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([roomId, franchiseSeasonId])
+}
+
+model SavedSimulation {
+  id        String   @id @default(cuid())
+  userId    String
+  auctionId String
+  shareSlug String   @unique
+  score     Json
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+}
+
+model PlayerStatLine {
+  id         Int    @id @default(autoincrement())
+  playerId   Int
+  seasonId   Int
+  matches    Int
+  runs       Int
+  wickets    Int
+  strikeRate Float?
+  economy    Float?
+  sourceUrl  String
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, seasonId])
+}
+
+model AgentProfile {
+  id          Int  @id @default(autoincrement())
+  franchiseId Int
+  personality Json
+
+  franchise Franchise @relation(fields: [franchiseId], references: [id], onDelete: Cascade)
+}
